@@ -69,5 +69,19 @@ The program (netflector 0.18.1) ships bundled in `bin/<arch>/` for x86_64 and aa
 installs are self-contained and work offline. It is the upstream BSD-2-Clause program; see
 LICENSE.netflector.
 
+## Limitations: Windows vs Sonos
+
+- **keep_source is a per-segment trade-off.** Sonos apps need it ON (they connect to the
+  address a reply came from); Windows clients need it OFF (Windows accepts SSDP only from
+  its own subnet, and keep_source delivers replies from the device's off-subnet address).
+  One reflector entry cannot serve both on the same client segment, and this package
+  applies the setting to all of its entries - a mixed Windows+Sonos client segment is not
+  served by this version. netflector itself supports the option per entry.
+- **Event callback ports are device-specific.** The forward rule opens only the configured
+  ports (Sonos: 3400/3401) from the device set to the client interfaces; devices with
+  different callback ports need those ports configured.
+- **SSDP only.** mDNS reflection stays with the core mDNS Repeater (avahi); this package
+  refuses to run alongside the core Reflect SSDP (one relay per protocol).
+
 Tested with the Sonos S1 controller on iOS. S1 and S2 use the same UPnP mechanism; if an app version
 uses different callback ports, they are configurable.

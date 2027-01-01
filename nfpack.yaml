@@ -46,7 +46,7 @@ tabs:
           - { key: event_ports, label: "Event Callback Ports", type: text_list,
               help: "TCP ports the devices may open back to clients on for event callbacks, one per line (Sonos uses 3400 and 3401 for its SUBSCRIBE callback). Empty disables the forward rule. Without the ports an app can discover devices but cannot stay connected when a block stops device-to-client traffic." }
           - { key: ssdp_keep_source, label: "Keep Device Source Address", type: switch, default: false,
-              help: "Replies and advertisements keep the device's own address and port instead of the box's. Needed by apps that connect to the address a datagram came from rather than reading LOCATION (the Sonos iOS app is one). Windows clients accept SSDP only from their own subnet, so leave this off if they rely on it." }
+              help: "Replies and advertisements keep the device's own address and port instead of the box's. Needed by apps that connect to the address a datagram came from rather than reading LOCATION (the Sonos iOS app is one). LIMITATION: Sonos needs this on and Windows needs it off (Windows accepts SSDP only from its own subnet), so a mixed Windows+Sonos client segment cannot be served by one entry in this version - leave it off if Windows clients rely on discovery." }
           - { key: bidirectional, label: "Bidirectional", type: switch, default: false,
               help: "Also relay searches from the device side towards the client side. Off by default: a one-way segment pair needs only the client-to-device direction." }
           - { key: run_as, label: "Run As", type: text, default: "netflector",
@@ -65,6 +65,12 @@ tabs:
           device addresses resolved from the MACs above, any port. If event callback ports are configured, a
           narrow forward rule also lets those devices open TCP back to the client interfaces on exactly those
           ports. Nothing else is opened toward any other network.
+
+          Limitations: keep-source is a per-segment trade-off - Sonos apps need it on (they connect to the
+          datagram's source address), Windows clients need it off (Windows accepts SSDP only from its own
+          subnet). One entry cannot serve both on the same client segment in this version. Event callback
+          ports are device-specific (Sonos: 3400/3401) and configurable. SSDP only: mDNS stays with the
+          core mDNS Repeater.
 
   - id: status
     label: Status
