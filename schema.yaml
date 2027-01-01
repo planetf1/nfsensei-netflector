@@ -1,0 +1,39 @@
+type: object
+properties:
+  enabled:
+    type: boolean
+    description: "Run netflector"
+  interfaces:
+    type: array
+    items:
+      type: string
+    description: "Interfaces that carry SSDP, at least two, no repeats"
+  log_level:
+    type: string
+    enum: [error, warn, info, debug]
+    description: "netflector log level"
+  device_macs:
+    type: array
+    items:
+      type: string
+    description: "Device MAC addresses; resolved to current IPs automatically"
+  speaker_macs:
+    type: array
+    items:
+      type: string
+    description: "Deprecated alias of device_macs, still read for older configurations"
+  event_ports:
+    type: array
+    items:
+      type: integer
+    description: "TCP ports devices may open back to clients for event callbacks (Sonos: 3400, 3401); empty disables the forward rule"
+  run_as:
+    type: string
+    description: "Account netflector drops to after opening its captures"
+  ssdp_keep_source:
+    type: boolean
+    description: "Replies keep the device's own address (for apps that connect to the datagram's source)"
+  bidirectional:
+    type: boolean
+    description: "Also relay searches from the device side to the client side"
+required: [enabled]

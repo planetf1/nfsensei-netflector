@@ -1,0 +1,185 @@
+package:
+  name: netflector
+  version: "0.4.0"
+  description: "SSDP (UPnP) discovery reflection between the interfaces you choose, wrapping the netflector program (github.com/netflector/netflector, BSD-2-Clause). Answers each searcher directly, which the core SSDP reflector does not."
+  author: "Nigel Jones (planetf1)"
+  icon: radio-tower
+  category: services
+  license: "BSD-2-Clause"
+  core: false
+
+api_version: 1
+
+runtime:
+  lua_sdk: 1
+  min_nfsensei: "0.51.260"
+
+config:
+  path: nfpack.netflector
+  schema: schema.yaml
+  defaults: defaults.yaml
+
+sidebar:
+  section: Services
+  label: Netflector SSDP
+  icon: radio-tower
+  labs:
+    maturity: preview
+    warning: "One relay per protocol: run this with the core mDNS Repeater's Reflect SSDP off (the package refuses a commit that leaves both on). It makes what the devices announce visible on the other networks."
+
+tabs:
+  - id: settings
+    label: Settings
+    icon: settings
+    sections:
+      - type: settings_form
+        title: "Reflection"
+        fields:
+          - { key: enabled, label: "Run Netflector", type: switch, default: false,
+              help: "Starts netflector as a service of this box. The program ships bundled with the package, so installs are self-contained and work offline. SSDP only: keep the core mDNS Repeater for mDNS with its Reflect SSDP off - both cannot listen on UDP 1900 of the same interfaces." }
+          - { key: interfaces, label: "Interfaces", type: text_list,
+              help: "The interfaces that carry SSDP, one per line, such as secure and eth0: at least two, no repeats. List the client side first: searches are relayed from it towards the others, and the devices' replies and advertisements are relayed back. Each has to be up, with an address and multicast." }
+          - { key: log_level, label: "Log Level", type: select, options: [error, warn, info, debug], default: info,
+              help: "How much the program logs." }
+          - { key: device_macs, label: "Device MAC Addresses", type: text_list,
+              help: "One MAC per line, such as 02:00:00:00:00:01. The package resolves each to its current IP automatically (neighbor table, then DHCP leases, then last known) at every commit, boot and scheduled refresh - no fixed IPs needed. Only these may send UDP to the box itself; nothing is opened toward any other network." }
+          - { key: event_ports, label: "Event Callback Ports", type: text_list,
+              help: "TCP ports the devices may open back to clients on for event callbacks, one per line (Sonos uses 3400 and 3401 for its SUBSCRIBE callback). Empty disables the forward rule. Without the ports an app can discover devices but cannot stay connected when a block stops device-to-client traffic." }
+          - { key: ssdp_keep_source, label: "Keep Device Source Address", type: switch, default: false,
+              help: "Replies and advertisements keep the device's own address and port instead of the box's. Needed by apps that connect to the address a datagram came from rather than reading LOCATION (the Sonos iOS app is one). Windows clients accept SSDP only from their own subnet, so leave this off if they rely on it." }
+          - { key: bidirectional, label: "Bidirectional", type: switch, default: false,
+              help: "Also relay searches from the device side towards the client side. Off by default: a one-way segment pair needs only the client-to-device direction." }
+          - { key: run_as, label: "Run As", type: text, default: "netflector",
+              help: "The account netflector drops to once its captures are open (it refuses root). The package creates it at install." }
+
+      - type: info_panel
+        variant: documentation
+        title: "How it works"
+        content: |
+          netflector listens on the interfaces you list and relays searches from the client side (listed
+          first) towards the device side, and the devices' replies and advertisements back. Unlike the core
+          SSDP reflector it answers each searcher directly (unicast), which is what UPnP clients such as the
+          Sonos app wait for.
+
+          The devices' answers arrive at the box as new packets, so the package opens an input rule for the
+          device addresses resolved from the MACs above, any port. If event callback ports are configured, a
+          narrow forward rule also lets those devices open TCP back to the client interfaces on exactly those
+          ports. Nothing else is opened toward any other network.
+
+  - id: status
+    label: Status
+    icon: radio-tower
+    sections:
+      - type: stats_panel
+        data_source: stats
+        cards:
+          - { key: status,     label: "Status",     icon: activity, color: blue }
+          - { key: version,    label: "Release",    icon: list,     color: cyan }
+          - { key: interfaces, label: "Interfaces", icon: globe,    color: green }
+          - { key: reflectors, label: "Reflectors", icon: shield,   color: purple }
+          - { key: devices,    label: "Devices",    icon: volume-2, color: orange }
+        refresh_interval: 15
+      - type: info_panel
+        title: "Details"
+        refresh_interval: 15
+        items:
+          - { key: detail,       label: "State",        icon: info }
+          - { key: program,      label: "Program",      icon: info }
+          - { key: last_problem, label: "Last Problem", icon: info }
+
+hooks:
+  lifecycle:
+    pre_install:      lua/pre_install.lua
+    post_install:     lua/post_install.lua
+    pre_remove:       lua/pre_remove.lua
+    on_config_commit: lua/on_commit.lua
+    stats:            lua/stats.lua
+    health_check:     lua/health.lua
+  events:
+    - event: daemon_start
+      handler: lua/on_start.lua
+  interceptors:
+    - point: before_commit
+      handler: lua/validate.lua
+      priority: 50
+
+schedule:
+  - id: refresh_speakers
+    cron: "*/10 * * * *"
+    lua_handler: lua/on_check.lua
+
+actions:
+  - id: sonos_preset
+    label: "Apply Sonos preset"
+    icon: volume-2
+    lua_handler: lua/action_sonos.lua
+  - id: diag
+    label: "Diagnose service registration"
+    icon: activity
+    lua_handler: lua/action_diag.lua
+  - id: apply
+    label: "Apply settings"
+    icon: check
+    lua_handler: lua/action_apply.lua
+  - id: restart
+    label: "Restart Netflector"
+    icon: refresh-cw
+    lua_handler: lua/action_restart.lua
+
+dashboard_widgets:
+  - id: netflector_status
+    label: "Netflector SSDP"
+    type: multi_stat_card
+    stat_keys: [status, version, interfaces, reflectors, devices]
+    labels: ["Status", "Release", "Interfaces", "Reflectors", "Devices"]
+    icon: radio-tower
+    size: "2x1"
+
+firewall:
+  nft_sets:
+    - name: ifaces
+      type: ifname
+      comment: "Interfaces that carry SSDP for netflector (pkg-netflector)"
+    - name: speakers
+      type: ipv4_addr
+      comment: "Devices allowed to answer netflector (pkg-netflector)"
+    - name: event_ports
+      type: inet_service
+      comment: "TCP ports devices may open back to clients (pkg-netflector)"
+  base_chain_rules:
+    - chain: input
+      position: early
+      rule: 'iifname @pkg_netflector_ifaces udp dport 1900 accept comment "pkg-netflector-input"'
+    - chain: input
+      position: early
+      rule: 'ip saddr @pkg_netflector_speakers udp dport 0-65535 accept comment "pkg-netflector-speaker-input"'
+    - chain: forward
+      position: early
+      rule: 'ip saddr @pkg_netflector_speakers oifname @pkg_netflector_ifaces tcp dport @pkg_netflector_event_ports accept comment "pkg-netflector-event-callbacks"'
+
+capabilities:
+  network: false
+  filesystem: [read, write]
+  exec: [uname, cp, chmod, rm, test, sha256sum, nft, ip, tail, adduser, id]
+  services: [netflector]
+  supervisor: true
+  config: [own, global_read]
+
+allowed_commands: [uname, cp, chmod, rm, test, sha256sum, nft, ip, tail, adduser, id]
+allowed_services: [netflector]
+
+resource_limits:
+  memory_mb: 64
+  cpu_seconds: 30
+  disk_mb: 8
+
+# The supervisor starts the program as root; the configuration's run_as makes netflector drop to that account
+# once its captures are open (it keeps CAP_NET_RAW where the kernel needs it and refuses root as the target).
+# Arguments of a manifest-declared service are static, so the configuration path is fixed.
+supervisor:
+  services:
+    - name: netflector
+      binary: /usr/local/bin/netflector
+      args:
+        - "/var/lib/nfsensei/netflector/config.toml"
+      restart_policy: always

@@ -1,0 +1,13 @@
+# Installing never starts netflector: it is off until an operator turns it on.
+# Devices are named by MAC address and resolved to their current IPs automatically
+# (neighbor table, then DHCP leases, then last known), so no fixed IPs are needed.
+# List the client-side interface first: searches are relayed towards the other
+# interfaces and the devices' replies and advertisements are relayed back.
+enabled: false
+interfaces: []
+log_level: info
+device_macs: []
+event_ports: []
+run_as: netflector
+ssdp_keep_source: false
+bidirectional: false
